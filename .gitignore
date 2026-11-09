@@ -1,0 +1,76 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+.venv-tools/
+venv/
+env/
+ENV/
+environment.yml
+.env
+.env.*
+!.env.example
+test/
+
+# Generated training and evaluation output
+runs/
+results/
+plots/
+checkpoints/
+logs/
+wandb/
+tensorboard/
+events.out.tfevents.*
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Packaging, coverage, and notebooks
+build/
+dist/
+*.egg-info/
+.eggs/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+junit.xml
+.ipynb_checkpoints/
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.code-workspace
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local references and temporary files
+Explain.md
+Notes(L*).md
+COMP3106_2048_Proposal*.pdf
+*.tmp
+*.temp
+*.bak
+tmp/
+temp/
+
+# Published seed-0 model and its training/validation evidence
+!runs/
+runs/*
+!runs/improved/
+runs/improved/*
+!runs/improved/ppo_seed0/
+runs/improved/ppo_seed0/*
+!runs/improved/ppo_seed0/best.zip
+!runs/improved/ppo_seed0/config.json
+!runs/improved/ppo_seed0/metrics.jsonl
+!runs/improved/ppo_seed0/validation_seeds.json
+!runs/improved/ppo_seed0/versions.json
+!runs/improved/ppo_seed0/validation_*/
