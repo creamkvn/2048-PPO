@@ -1,0 +1,9 @@
+LEFT, RIGHT, UP, DOWN = 0, 1, 2, 3
+ACTION_NAMES = ("left", "right", "up", "down")
+NUM_ACTIONS = 4
+SIZE = 4
+MAX_EXPONENT = 15  # Lookup tables support tiles up to 32768.
+WIN_EXPONENT = 11
+FOUR_TILE_PROBABILITY = 0.1
+REWARD_MODES = ("score", "log", "shaped")
+INVALID_MOVE_MODES = ("error", "penalty")
