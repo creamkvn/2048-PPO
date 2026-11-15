@@ -61,16 +61,5 @@ COMP3106_2048_Proposal*.pdf
 tmp/
 temp/
 
-# Published seed-0 model and its training/validation evidence
-!runs/
-runs/*
-!runs/improved/
-runs/improved/*
-!runs/improved/ppo_seed0/
-runs/improved/ppo_seed0/*
-!runs/improved/ppo_seed0/best.zip
-!runs/improved/ppo_seed0/config.json
-!runs/improved/ppo_seed0/metrics.jsonl
-!runs/improved/ppo_seed0/validation_seeds.json
-!runs/improved/ppo_seed0/versions.json
-!runs/improved/ppo_seed0/validation_*/
+# Local tests
+tests/
