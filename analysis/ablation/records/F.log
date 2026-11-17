@@ -1,0 +1,13 @@
+F_entdecay steps 6.6M 49,459/s train_score 6984 ent 0.395 ev 0.88 vl 0.024 gn 0.26 kl 0.0022
+  >> F_entdecay VAL @10.1M mean 14720 med 14328 512 0.95 1024 0.68 2048 0.17 4096 0.00
+F_entdecay steps 13.1M 47,128/s train_score 12432 ent 0.378 ev 0.92 vl 0.013 gn 0.29 kl 0.0025
+F_entdecay steps 19.7M 50,681/s train_score 14955 ent 0.376 ev 0.91 vl 0.014 gn 0.38 kl 0.0028
+  >> F_entdecay VAL @20.1M mean 18304 med 16354 512 0.96 1024 0.77 2048 0.31 4096 0.02
+F_entdecay steps 26.2M 49,656/s train_score 16512 ent 0.365 ev 0.92 vl 0.014 gn 0.37 kl 0.0027
+  >> F_entdecay VAL @30.0M mean 20504 med 17210 512 0.97 1024 0.86 2048 0.39 4096 0.00
+F_entdecay steps 32.8M 48,487/s train_score 18007 ent 0.324 ev 0.92 vl 0.013 gn 0.37 kl 0.0021
+F_entdecay steps 39.3M 50,306/s train_score 19727 ent 0.305 ev 0.93 vl 0.012 gn 0.36 kl 0.0018
+  >> F_entdecay VAL @40.1M mean 23927 med 23370 512 0.99 1024 0.90 2048 0.52 4096 0.02
+F_entdecay steps 45.9M 49,956/s train_score 20398 ent 0.286 ev 0.92 vl 0.014 gn 0.28 kl 0.0009
+F_entdecay steps 50.1M 51,285/s train_score 20624 ent 0.272 ev 0.92 vl 0.014 gn 0.31 kl 0.0000
+  >> F_entdecay VAL @50.1M mean 23524 med 22612 512 1.00 1024 0.91 2048 0.51 4096 0.02

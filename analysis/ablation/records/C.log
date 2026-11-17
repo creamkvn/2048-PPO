@@ -1,0 +1,13 @@
+C_bigenv_norm steps 6.6M 68,228/s train_score 6229 ent 0.426 ev 0.78 vl 0.029 gn 0.21 kl 0.0020
+  >> C_bigenv_norm VAL @10.1M mean 11139 med 9580 512 0.94 1024 0.45 2048 0.01 4096 0.00
+C_bigenv_norm steps 13.1M 66,550/s train_score 10090 ent 0.444 ev 0.76 vl 0.028 gn 0.24 kl 0.0025
+C_bigenv_norm steps 19.7M 72,062/s train_score 12287 ent 0.455 ev 0.78 vl 0.028 gn 0.28 kl 0.0020
+  >> C_bigenv_norm VAL @20.1M mean 14198 med 13746 512 0.96 1024 0.63 2048 0.06 4096 0.00
+C_bigenv_norm steps 26.2M 69,684/s train_score 13615 ent 0.424 ev 0.78 vl 0.027 gn 0.37 kl 0.0032
+  >> C_bigenv_norm VAL @30.0M mean 17052 med 16484 512 0.98 1024 0.79 2048 0.16 4096 0.00
+C_bigenv_norm steps 32.8M 68,508/s train_score 14729 ent 0.445 ev 0.75 vl 0.032 gn 0.31 kl 0.0022
+C_bigenv_norm steps 39.3M 70,238/s train_score 15414 ent 0.442 ev 0.75 vl 0.033 gn 0.29 kl 0.0016
+  >> C_bigenv_norm VAL @40.1M mean 17645 med 16964 512 0.97 1024 0.81 2048 0.17 4096 0.00
+C_bigenv_norm steps 45.9M 71,208/s train_score 16399 ent 0.424 ev 0.79 vl 0.028 gn 0.25 kl 0.0011
+C_bigenv_norm steps 50.1M 73,140/s train_score 16630 ent 0.433 ev 0.81 vl 0.027 gn 0.27 kl 0.0000
+  >> C_bigenv_norm VAL @50.1M mean 18772 med 17952 512 0.97 1024 0.79 2048 0.21 4096 0.00

@@ -1,0 +1,13 @@
+G_g999 steps 6.6M 49,244/s train_score 6686 ent 0.413 ev 0.93 vl 0.020 gn 0.27 kl 0.0024
+  >> G_g999 VAL @10.1M mean 12715 med 11906 512 0.90 1024 0.57 2048 0.08 4096 0.00
+G_g999 steps 13.1M 47,669/s train_score 10650 ent 0.431 ev 0.94 vl 0.015 gn 0.35 kl 0.0031
+G_g999 steps 19.7M 50,977/s train_score 14474 ent 0.384 ev 0.95 vl 0.011 gn 0.34 kl 0.0025
+  >> G_g999 VAL @20.1M mean 19074 med 16438 512 0.98 1024 0.86 2048 0.32 4096 0.01
+G_g999 steps 26.2M 49,461/s train_score 17067 ent 0.386 ev 0.95 vl 0.009 gn 0.33 kl 0.0027
+  >> G_g999 VAL @30.0M mean 23233 med 21844 512 1.00 1024 0.93 2048 0.49 4096 0.01
+G_g999 steps 32.8M 47,847/s train_score 18256 ent 0.385 ev 0.95 vl 0.009 gn 0.30 kl 0.0020
+G_g999 steps 39.3M 49,680/s train_score 19626 ent 0.374 ev 0.96 vl 0.009 gn 0.35 kl 0.0017
+  >> G_g999 VAL @40.1M mean 22640 med 19194 512 0.99 1024 0.91 2048 0.45 4096 0.02
+G_g999 steps 45.9M 49,552/s train_score 20971 ent 0.373 ev 0.96 vl 0.009 gn 0.29 kl 0.0011
+G_g999 steps 50.1M 50,880/s train_score 20953 ent 0.367 ev 0.96 vl 0.009 gn 0.28 kl 0.0000
+  >> G_g999 VAL @50.1M mean 24775 med 25606 512 0.99 1024 0.91 2048 0.56 4096 0.02

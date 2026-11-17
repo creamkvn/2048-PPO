@@ -1,0 +1,13 @@
+H_score steps 6.6M 49,018/s train_score 6121 ent 0.476 ev 0.85 vl 0.039 gn 0.32 kl 0.0029
+  >> H_score VAL @10.1M mean 12248 med 12276 512 0.95 1024 0.59 2048 0.05 4096 0.00
+H_score steps 13.1M 48,472/s train_score 10617 ent 0.447 ev 0.85 vl 0.020 gn 0.39 kl 0.0034
+H_score steps 19.7M 51,593/s train_score 13426 ent 0.410 ev 0.84 vl 0.020 gn 0.37 kl 0.0030
+  >> H_score VAL @20.1M mean 17967 med 16874 512 0.96 1024 0.79 2048 0.30 4096 0.00
+H_score steps 26.2M 51,023/s train_score 15605 ent 0.427 ev 0.86 vl 0.018 gn 0.36 kl 0.0026
+  >> H_score VAL @30.0M mean 20374 med 19466 512 0.97 1024 0.82 2048 0.43 4096 0.01
+H_score steps 32.8M 50,219/s train_score 16433 ent 0.409 ev 0.88 vl 0.016 gn 0.37 kl 0.0021
+H_score steps 39.3M 52,313/s train_score 17762 ent 0.421 ev 0.88 vl 0.018 gn 0.33 kl 0.0016
+  >> H_score VAL @40.1M mean 21358 med 18962 512 0.98 1024 0.89 2048 0.41 4096 0.03
+H_score steps 45.9M 52,212/s train_score 19084 ent 0.396 ev 0.89 vl 0.016 gn 0.30 kl 0.0012
+H_score steps 50.1M 53,835/s train_score 19500 ent 0.407 ev 0.90 vl 0.015 gn 0.29 kl 0.0000
+  >> H_score VAL @50.1M mean 22295 med 20888 512 1.00 1024 0.89 2048 0.47 4096 0.01

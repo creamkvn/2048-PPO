@@ -1,0 +1,12 @@
+A_origcfg_norm steps 0.8M 4,930/s train_score 3616 ent 0.580 ev 0.77 vl 0.042 gn 0.57 kl 0.0071
+  >> A_origcfg_norm VAL @1.0M mean 6612 med 6632 512 0.66 1024 0.17 2048 0.00 4096 0.00
+A_origcfg_norm steps 1.6M 4,956/s train_score 6458 ent 0.513 ev 0.75 vl 0.036 gn 0.53 kl 0.0067
+  >> A_origcfg_norm VAL @2.0M mean 8522 med 8146 512 0.84 1024 0.26 2048 0.01 4096 0.00
+A_origcfg_norm steps 2.5M 5,028/s train_score 7161 ent 0.531 ev 0.76 vl 0.028 gn 0.62 kl 0.0066
+  >> A_origcfg_norm VAL @3.0M mean 9911 med 8936 512 0.94 1024 0.33 2048 0.03 4096 0.00
+A_origcfg_norm steps 3.3M 5,005/s train_score 8432 ent 0.548 ev 0.78 vl 0.034 gn 0.64 kl 0.0046
+  >> A_origcfg_norm VAL @4.0M mean 11751 med 11004 512 0.92 1024 0.49 2048 0.04 4096 0.00
+A_origcfg_norm steps 4.1M 5,290/s train_score 9733 ent 0.506 ev 0.78 vl 0.038 gn 0.68 kl 0.0022
+A_origcfg_norm steps 4.9M 5,122/s train_score 10163 ent 0.481 ev 0.77 vl 0.041 gn 0.90 kl 0.0007
+A_origcfg_norm steps 5.0M 5,082/s train_score 10207 ent 0.489 ev 0.73 vl 0.042 gn 1.05 kl 0.0000
+  >> A_origcfg_norm VAL @5.0M mean 11651 med 10880 512 0.92 1024 0.50 2048 0.03 4096 0.00

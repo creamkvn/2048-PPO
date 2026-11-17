@@ -1,0 +1,13 @@
+E_wide steps 6.6M 46,466/s train_score 6548 ent 0.440 ev 0.91 vl 0.022 gn 0.44 kl 0.0041
+  >> E_wide VAL @10.1M mean 13842 med 13724 512 0.93 1024 0.55 2048 0.10 4096 0.00
+E_wide steps 13.1M 43,267/s train_score 12040 ent 0.471 ev 0.90 vl 0.015 gn 0.33 kl 0.0041
+E_wide steps 19.7M 48,835/s train_score 14868 ent 0.476 ev 0.89 vl 0.016 gn 0.29 kl 0.0044
+  >> E_wide VAL @20.1M mean 19262 med 18176 512 0.97 1024 0.85 2048 0.31 4096 0.00
+E_wide steps 26.2M 45,454/s train_score 17345 ent 0.503 ev 0.91 vl 0.013 gn 0.31 kl 0.0040
+  >> E_wide VAL @30.0M mean 27408 med 28582 512 0.99 1024 0.93 2048 0.62 4096 0.06
+E_wide steps 32.8M 43,770/s train_score 21206 ent 0.481 ev 0.92 vl 0.013 gn 0.29 kl 0.0032
+E_wide steps 39.3M 47,052/s train_score 22859 ent 0.492 ev 0.93 vl 0.011 gn 0.29 kl 0.0025
+  >> E_wide VAL @40.1M mean 31026 med 31040 512 0.99 1024 0.95 2048 0.70 4096 0.11
+E_wide steps 45.9M 45,681/s train_score 25519 ent 0.470 ev 0.92 vl 0.013 gn 0.27 kl 0.0012
+E_wide steps 50.1M 48,006/s train_score 26096 ent 0.456 ev 0.94 vl 0.010 gn 0.29 kl 0.0000
+  >> E_wide VAL @50.1M mean 32445 med 31894 512 1.00 1024 0.99 2048 0.71 4096 0.12
