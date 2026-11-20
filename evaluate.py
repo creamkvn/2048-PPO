@@ -11,6 +11,7 @@ import torch
 from agents.baselines import select_action
 from agents.environment import Game2048, one_hot
 from agents.model import ActorCritic
+from agents.search import DEFAULT_DEPTH
 
 
 def load_model(path, device="cpu"):
@@ -24,7 +25,8 @@ def load_model(path, device="cpu"):
 
 
 @torch.no_grad()
-def evaluate(seeds, baseline=None, model=None, mask_actions=True, invalid_penalty=1.0, max_invalid_streak=10):
+def evaluate(seeds, baseline=None, model=None, mask_actions=True, invalid_penalty=1.0, max_invalid_streak=10,
+             search_depth=DEFAULT_DEPTH):
     if (baseline is None) == (model is None):
         raise ValueError("Choose exactly one baseline or model")
     rows = []
@@ -42,7 +44,7 @@ def evaluate(seeds, baseline=None, model=None, mask_actions=True, invalid_penalt
                 torch.cuda.synchronize(device)
             start = perf_counter()
             if baseline is not None:
-                action = select_action(baseline, board, info["legal_mask"], rng)
+                action = select_action(baseline, board, info["legal_mask"], rng, search_depth)
             else:
                 observations = torch.as_tensor(one_hot(board)[None], device=device)
                 mask = torch.as_tensor(info["legal_mask"][None], device=device) if mask_actions else None
@@ -99,8 +101,9 @@ def save_results(rows, output, metadata=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--baseline", choices=("random", "greedy", "heuristic"))
+    source.add_argument("--baseline", choices=("random", "greedy", "heuristic", "search"))
     source.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--search-depth", type=int, default=DEFAULT_DEPTH, help="Moves the search baseline looks ahead")
     parser.add_argument("--seeds", type=Path, default=Path("configs/seeds.json"))
     parser.add_argument("--split", choices=("validation", "test"), default="validation")
     parser.add_argument("--games", type=int, help="Use a prefix of the saved seed list")
@@ -108,6 +111,8 @@ def main():
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--legal-only", action="store_true", help="Also mask a penalty-trained policy; label this separate comparison")
     args = parser.parse_args()
+    if args.search_depth < 1:
+        parser.error("--search-depth must be at least 1")
     torch.set_num_threads(1)
     seeds = json.loads(args.seeds.read_text())[args.split]
     if args.games is not None:
@@ -117,9 +122,11 @@ def main():
     model, checkpoint = load_model(args.checkpoint, args.device) if args.checkpoint else (None, None)
     config = checkpoint["config"] if checkpoint else {}
     mask = args.legal_only or config.get("mask_actions", True)
-    rows = evaluate(seeds, args.baseline, model, mask, config.get("invalid_penalty", 1.0), config.get("max_invalid_streak", 10))
+    rows = evaluate(seeds, args.baseline, model, mask, config.get("invalid_penalty", 1.0), config.get("max_invalid_streak", 10),
+                    args.search_depth)
     summary = save_results(rows, args.output, {"baseline": args.baseline, "checkpoint": str(args.checkpoint) if args.checkpoint else None,
-                                             "split": args.split, "mask_actions": mask})
+                                             "split": args.split, "mask_actions": mask,
+                                             "search_depth": args.search_depth if args.baseline == "search" else None})
     print(json.dumps(summary, indent=2))
 
 

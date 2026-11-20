@@ -22,13 +22,57 @@ def compute_gae(rewards, values, dones, next_value, gamma, gae_lambda):
     return advantages, advantages + values
 
 
+# scale rewards using the running standard deviation of discounted returns
+# > divide without shifting so positive and negative rewards keep their signs
+# > this keeps large returns from making the critic dominate the shared layers
+class RewardNormalizer:
+
+    # start the running statistics and one discounted return per game
+    def __init__(self, num_envs, gamma):
+
+        self.gamma = gamma
+        self.returns = np.zeros(num_envs)
+        self.count, self.mean, self.variance = 1e-4, 0.0, 1.0
+
+    # update the return statistics and scale the current rewards
+    def __call__(self, rewards, dones):
+
+        self.returns = self.returns * self.gamma + rewards
+        mean, variance, size = self.returns.mean(), self.returns.var(), len(self.returns)
+
+        # combine this batch with the previous mean and variance
+        delta, total = mean - self.mean, self.count + size
+        self.variance = float((self.variance * self.count + variance * size
+                               + delta ** 2 * self.count * size / total) / total)
+        self.mean = float(self.mean + delta * size / total)
+        self.count = total
+
+        # clear discounted returns for games that just ended
+        self.returns[dones] = 0.0
+
+        return (rewards / np.sqrt(self.variance + 1e-8)).astype(np.float32)
+
+    # save the running statistics with the checkpoint
+    def state_dict(self):
+
+        return {"returns": self.returns.copy(), "count": self.count,
+                "mean": self.mean, "variance": self.variance}
+
+    # restore the statistics so resumed training uses the same reward scale
+    def load_state_dict(self, state):
+
+        self.returns = state["returns"].copy()
+        self.count, self.mean, self.variance = state["count"], state["mean"], state["variance"]
+
+
 # collect board transitions and keep track of finished games
 class Collector:
 
     # keep the current boards and episode returns between rollouts
-    def __init__(self, env, device):
+    def __init__(self, env, device, normalizer=None):
 
         self.env = env
+        self.normalizer = normalizer
         self.device = device
         self.boards, self.info = env.reset()
         self.episode_returns = np.zeros(env.num_envs)
@@ -49,7 +93,9 @@ class Collector:
             actions = policy.sample()
             boards, reward, terminated, truncated, info = self.env.step(actions.cpu().numpy())
             done = terminated | truncated
-            self.episode_returns += reward
+            self.episode_returns += reward  # logged returns stay in raw reward units
+            if self.normalizer is not None:
+                reward = self.normalizer(reward, done)
             invalid_count += int((~info["valid"]).sum())
 
             # record finished games before clearing their episode returns
