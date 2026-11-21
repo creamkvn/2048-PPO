@@ -1,20 +1,20 @@
 import argparse
 import json
 import platform
-import random
-from copy import deepcopy
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from time import perf_counter
 
 import numpy as np
 import torch
+import stable_baselines3
+import sb3_contrib
+from stable_baselines3.common.callbacks import BaseCallback
+from stable_baselines3.common.vec_env import VecNormalize
 
-from agents.environment import Vec2048
-from agents.model import ActorCritic
-from agents.ppo import Collector, RewardNormalizer, update
-from evaluate import evaluate, save_results
-
+from agents.environment import TrainingEnv
+from agents.model import build_model
+from evaluate import evaluate, load_model, save_results
 
 @dataclass
 class Config:
@@ -47,6 +47,7 @@ class Config:
     evaluation_device: str | None = None
     selection_metric: str = "score"
     normalize_rewards: bool = False
+    final_entropy_coefficient: float | None = None
 
     def validate(self):
         if self.selection_metric not in ("score", "reach_2048"):
@@ -63,179 +64,122 @@ class Config:
             raise ValueError("Invalid optimizer settings")
 
 
-def seed_everything(seed, threads):
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.set_num_threads(threads)
-    torch.backends.cudnn.benchmark = False
-    torch.backends.cudnn.deterministic = True
+class RunCallback(BaseCallback):
+    def __init__(self, config, output, seeds):
+        super().__init__()
+        self.config, self.output, self.seeds = config, Path(output), seeds
+        self.started = perf_counter()
+        self.last_validation = self.last_checkpoint = 0
 
+    def _on_step(self):
+        return True
 
-def save_checkpoint(path, model, optimizer, collector, config, steps, updates, best, elapsed,
-                    validation_seeds=None, best_goal=None, best_score=None):
-    env = collector.env
-    state = {
-        "model": model.state_dict(), "optimizer": optimizer.state_dict(), "config": asdict(config),
-        "steps": steps, "updates": updates, "best_validation": best, "elapsed_seconds": elapsed,
-        "python_rng": random.getstate(), "numpy_rng": np.random.get_state(), "torch_rng": torch.get_rng_state(),
-        "cuda_rng": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
-        "env_rng": env.rng.bit_generator.state,
-        "environment": {key: getattr(env, key).copy() for key in ("boards", "scores", "lengths", "invalid_streak", "finished")},
-        "episode_returns": collector.episode_returns.copy(),
-        "reward_normalizer": collector.normalizer.state_dict() if collector.normalizer is not None else None,
-        "validation_seeds": validation_seeds,
-        "best_goal": best_goal,
-        "best_score": best_score,
-    }
-    path = Path(path)
-    temporary = path.with_suffix(".tmp")
-    torch.save(state, temporary)
-    temporary.replace(path)
+    def save(self, name):
+        normalizer = self.model.get_vec_normalize_env()
+        self.model.reward_variance = float(normalizer.ret_rms.var) if normalizer else 1.0
+        self.model.save(self.output / name)
+        if normalizer:
+            normalizer.save(self.output / f"{name}_normalize.pkl")
 
+    def _on_rollout_start(self):
+        # Validate after an update, not halfway through collecting its games.
+        self.record()
+        if self.config.final_entropy_coefficient is not None:
+            progress = min(self.model.num_timesteps / self.config.total_steps, 1.0)
+            self.model.ent_coef = ((1 - progress) * self.config.entropy_coefficient
+                                  + progress * self.config.final_entropy_coefficient)
 
-def restore(checkpoint, model, optimizer, collector):
-    model.load_state_dict(checkpoint["model"])
-    optimizer.load_state_dict(checkpoint["optimizer"])
-    env = collector.env
-    for key, value in checkpoint["environment"].items():
-        getattr(env, key)[:] = value
-    env.rng.bit_generator.state = checkpoint["env_rng"]
-    env._refresh_cache(env._env_index)
-    collector.boards = env.boards.copy()
-    collector.info = {"legal_mask": env.legal_mask()}
-    collector.episode_returns[:] = checkpoint["episode_returns"]
-    if collector.normalizer is not None:
-        collector.normalizer.load_state_dict(checkpoint["reward_normalizer"])
-    random.setstate(checkpoint["python_rng"])
-    np.random.set_state(checkpoint["numpy_rng"])
-    torch.set_rng_state(checkpoint["torch_rng"].cpu())
-    if checkpoint["cuda_rng"] is not None and torch.cuda.is_available():
-        torch.cuda.set_rng_state_all([state.cpu() for state in checkpoint["cuda_rng"]])
+    def _on_training_end(self):
+        self.record(final=True)
+
+    def record(self, final=False):
+        steps = self.model.num_timesteps
+        if steps == 0:
+            return
+        config = self.config
+        metrics = {"steps": steps, "elapsed_seconds": perf_counter() - self.started}
+        metrics.update({key.replace("train/", ""): float(value)
+                        for key, value in self.model.logger.name_to_value.items()
+                        if key.startswith("train/") and np.isscalar(value)})
+        validate = final or steps - self.last_validation >= config.validation_every
+        if validate:
+            device = self.model.policy.device
+            self.model.policy.to(config.evaluation_device or device)
+            try:
+                rows = evaluate(self.seeds, model=self.model, mask_actions=config.mask_actions,
+                                invalid_penalty=config.invalid_penalty, max_invalid_streak=config.max_invalid_streak)
+            finally:
+                self.model.policy.to(device)
+            summary = save_results(rows, self.output / f"validation_{steps}", {"split": "validation"})
+            metrics["validation"] = summary
+            goal = (summary["reach_rates"]["2048"], summary["mean_score"])
+            score_improved = summary["mean_score"] > self.model.best_score
+            goal_improved = goal > tuple(self.model.best_goal)
+            self.model.best_score = max(self.model.best_score, summary["mean_score"])
+            self.model.best_goal = max(tuple(self.model.best_goal), goal)
+            self.model.best_validation = self.model.best_score if config.selection_metric == "score" else self.model.best_goal[1]
+            if score_improved:
+                self.save("best_score")
+            if goal_improved:
+                self.save("best_2048")
+            if (score_improved if config.selection_metric == "score" else goal_improved):
+                self.save("best")
+            self.last_validation = steps
+            print(f"steps={steps} score={summary['mean_score']:.1f} 2048={goal[0]:.1%}", flush=True)
+        with (self.output / "metrics.jsonl").open("a", encoding="utf-8") as file:
+            file.write(json.dumps(metrics, allow_nan=False) + "\n")
+        self.save("latest")
+        if final or steps - self.last_checkpoint >= config.checkpoint_every:
+            self.save(f"step_{steps}")
+            self.last_checkpoint = steps
 
 
 def train(config, output, validation_seeds, resume=None):
     config.validate()
-    if len(validation_seeds) < config.validation_games:
-        raise ValueError("Not enough saved validation seeds")
+    if len(validation_seeds) < config.validation_games or config.seed in validation_seeds:
+        raise ValueError("Use enough validation seeds, separate from the training seed")
     validation_seeds = validation_seeds[:config.validation_games]
-    if config.seed in validation_seeds:
-        raise ValueError("Training and validation seeds must be separate")
     output = Path(output)
     if not resume and output.exists() and any(output.iterdir()):
-        raise ValueError(f"Run directory is not empty: {output}; use --resume or a new output")
+        raise ValueError(f"Run directory is not empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
-    seed_everything(config.seed, config.threads)
-    model = ActorCritic(config.channels, config.hidden_size).to(config.device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate, eps=1e-5)
-    env = Vec2048(config.num_envs, seed=config.seed, reward_mode=config.reward_mode,
-                  invalid_move="error" if config.mask_actions else "penalty",
-                  invalid_penalty=config.invalid_penalty, max_invalid_streak=config.max_invalid_streak,
-                  shaping_weight=config.shaping_weight, gamma=config.gamma)
-    normalizer = RewardNormalizer(config.num_envs, config.gamma) if config.normalize_rewards else None
-    collector = Collector(env, config.device, normalizer)
-    steps = updates = 0
-    best = -float("inf")
-    best_score = -float("inf")
-    best_goal = (-1.0, -float("inf"))
-    prior_elapsed = 0.0
+    torch.set_num_threads(config.threads)
+    env = TrainingEnv(config)
     if resume:
+        model, saved = load_model(resume, config.device)
+        if saved["config"] != asdict(config):
+            raise ValueError("Resume requires the saved configuration")
+        if model.validation_seeds != validation_seeds:
+            raise ValueError("Resume requires the saved validation seeds")
         if Path(resume).resolve().parent != output.resolve():
-            raise ValueError("Resume in the original run directory to preserve its best checkpoint and logs")
-        checkpoint = torch.load(resume, map_location=config.device, weights_only=False)
-        if asdict(Config(**checkpoint["config"])) != asdict(config):
-            raise ValueError("Resume requires the original configuration and interaction budget")
-        if checkpoint.get("validation_seeds") is not None and checkpoint["validation_seeds"] != validation_seeds:
-            raise ValueError("Resume requires the original validation seeds")
-        metrics_path = output / "metrics.jsonl"
-        if metrics_path.exists():
-            logged_steps = [json.loads(line)["steps"] for line in metrics_path.read_text().splitlines()]
-            if logged_steps and max(logged_steps) > checkpoint["steps"]:
-                raise ValueError("Run logs are ahead of this checkpoint; resume from latest.pt")
-        restore(checkpoint, model, optimizer, collector)
-        steps, updates, best = checkpoint["steps"], checkpoint["updates"], checkpoint["best_validation"]
-        best_score = checkpoint.get("best_score")
-        best_score = best if best_score is None else best_score
-        saved_goal = checkpoint.get("best_goal")
-        if saved_goal is not None:
-            best_goal = tuple(saved_goal)
-        prior_elapsed = checkpoint["elapsed_seconds"]
-        saved_seeds = output / "validation_seeds.json"
-        if saved_seeds.exists() and json.loads(saved_seeds.read_text()) != validation_seeds:
-            raise ValueError("Resume requires the original validation seeds")
-    (output / "config.json").write_text(json.dumps(asdict(config), indent=2), encoding="utf-8")
-    (output / "validation_seeds.json").write_text(json.dumps(validation_seeds), encoding="utf-8")
+            raise ValueError("Resume in the same run directory")
+        if config.normalize_rewards:
+            env = VecNormalize.load(Path(resume).with_name(Path(resume).stem + "_normalize.pkl"), env)
+        model.set_env(env)
+    else:
+        if config.normalize_rewards:
+            # The library keeps reward scaling statistics; board inputs stay unchanged.
+            env = VecNormalize(env, norm_obs=False, gamma=config.gamma, clip_reward=np.inf)
+        model = build_model(config, env)
+        model.validation_seeds = validation_seeds
+        model.best_score = model.best_validation = -float("inf")
+        model.best_goal = (-1.0, -float("inf"))
+    (output / "config.json").write_text(json.dumps(asdict(config), indent=2))
+    (output / "validation_seeds.json").write_text(json.dumps(validation_seeds))
     versions = {"python": platform.python_version(), "numpy": np.__version__, "torch": str(torch.__version__),
-                "device": config.device, "cuda": torch.version.cuda, "platform": platform.platform()}
-    (output / "versions.json").write_text(json.dumps(versions, indent=2), encoding="utf-8")
-    start = perf_counter()
-    next_validation = (steps // config.validation_every + 1) * config.validation_every
-    next_checkpoint = (steps // config.checkpoint_every + 1) * config.checkpoint_every
-
-    def checkpoint_at(name):
-        save_checkpoint(output / name, model, optimizer, collector, config, steps, updates, best,
-                        prior_elapsed + perf_counter() - start, validation_seeds, best_goal, best_score)
-
-    # Plan:
-    # Collect and update on training games, then validate on separate seeds.
-    # Keep both score and 2048 winners, using score to break equal win rates.
-    while steps < config.total_steps:
-        learning_rate = config.learning_rate * (1 - steps / config.total_steps)
-        for group in optimizer.param_groups:
-            group["lr"] = learning_rate
-        rollout_steps = min(config.rollout_steps, (config.total_steps - steps) // config.num_envs)
-        batch, episodes, invalid = collector.collect(model, rollout_steps, config)
-        metrics = update(model, optimizer, batch, config)
-        steps += rollout_steps * config.num_envs
-        updates += 1
-        metrics.update({"steps": steps, "update": updates, "learning_rate": learning_rate,
-                        "episodes": len(episodes), "invalid_action_rate": invalid / (rollout_steps * config.num_envs)})
-        for key in ("return", "score", "length", "won", "truncated"):
-            metrics[f"mean_{key}"] = float(np.mean([episode[key] for episode in episodes])) if episodes else None
-        metrics["max_tile_counts"] = {str(tile): sum(episode["max_tile"] == tile for episode in episodes)
-                                       for tile in sorted({episode["max_tile"] for episode in episodes})}
-        if steps >= next_validation or steps == config.total_steps:
-            model.eval()
-            evaluation_model = model
-            if config.evaluation_device and torch.device(config.evaluation_device) != next(model.parameters()).device:
-                evaluation_model = deepcopy(model).to(config.evaluation_device)
-            rows = evaluate(validation_seeds, model=evaluation_model, mask_actions=config.mask_actions,
-                            invalid_penalty=config.invalid_penalty, max_invalid_streak=config.max_invalid_streak)
-            summary = save_results(rows, output / f"validation_{steps}",
-                                   {"split": "validation", "mask_actions": config.mask_actions,
-                                    "device": str(next(evaluation_model.parameters()).device)})
-            metrics["validation"] = summary
-            goal = (summary["reach_rates"]["2048"], summary["mean_score"])
-            improved_score = summary["mean_score"] > best_score
-            improved_goal = goal > best_goal
-            best_score = max(best_score, summary["mean_score"])
-            best_goal = max(best_goal, goal)
-            best = best_score if config.selection_metric == "score" else best_goal[1]
-            if improved_score:
-                checkpoint_at("best_score.pt")
-            if improved_goal:
-                checkpoint_at("best_2048.pt")
-            improved_selection = improved_score if config.selection_metric == "score" else improved_goal
-            if improved_selection:
-                checkpoint_at("best.pt")
-            del evaluation_model
-            model.train()
-            next_validation = (steps // config.validation_every + 1) * config.validation_every
-        metrics["elapsed_seconds"] = prior_elapsed + perf_counter() - start
-        with (output / "metrics.jsonl").open("a", encoding="utf-8") as file:
-            file.write(json.dumps(metrics, allow_nan=False) + "\n")
-        checkpoint_at("latest.pt")
-        if steps >= next_checkpoint or steps == config.total_steps:
-            checkpoint_at(f"step_{steps}.pt")
-            next_checkpoint = (steps // config.checkpoint_every + 1) * config.checkpoint_every
-        if updates == 1 or updates % 10 == 0 or "validation" in metrics:
-            print(f"steps={steps} score={metrics['mean_score']} entropy={metrics['entropy']:.3f} best_validation={best:.1f} best_2048={max(0, best_goal[0]):.1%}", flush=True)
+                "stable_baselines3": stable_baselines3.__version__, "sb3_contrib": sb3_contrib.__version__}
+    (output / "versions.json").write_text(json.dumps(versions, indent=2))
+    remaining = config.total_steps - model.num_timesteps
+    if remaining > 0:
+        model.learn(remaining, callback=RunCallback(config, output, validation_seeds),
+                    reset_num_timesteps=not bool(resume), use_masking=config.mask_actions)
+    env.close()
     return model
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=Path("configs/log.json"))
+    parser.add_argument("--config", type=Path, default=Path("configs/improved/ppo.json"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seeds", type=Path, default=Path("configs/seeds.json"))
     parser.add_argument("--seed", type=int)
@@ -243,15 +187,13 @@ def main():
     parser.add_argument("--device")
     parser.add_argument("--resume", type=Path)
     args = parser.parse_args()
-    data = torch.load(args.resume, map_location="cpu", weights_only=False)["config"] if args.resume else json.loads(args.config.read_text())
+    data = load_model(args.resume)[1]["config"] if args.resume else json.loads(args.config.read_text())
     for key, value in (("seed", args.seed), ("total_steps", args.steps), ("device", args.device)):
         if value is not None:
             data[key] = value
     seeds = json.loads(args.seeds.read_text())
-    if set(seeds["validation"]) & set(seeds["test"]):
-        parser.error("Validation and test seed lists overlap")
-    if data.get("seed", 0) in seeds["test"]:
-        parser.error("Training seed overlaps held-out test seeds")
+    if set(seeds["validation"]) & set(seeds["test"]) or data.get("seed", 0) in seeds["test"]:
+        parser.error("Training, validation, and test seeds must be separate")
     train(Config(**data), args.output, seeds["validation"], args.resume)
 
 
