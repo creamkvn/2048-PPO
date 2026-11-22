@@ -1,0 +1,9 @@
+{
+  "reward": "shaped",
+  "mean_validation_scores": {
+    "score": 34668.346666666665,
+    "log": 35673.41333333333,
+    "shaped": 36228.77333333334
+  },
+  "criterion": "Mean best-checkpoint validation score across training seeds"
+}

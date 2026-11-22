@@ -1,0 +1,7 @@
+{
+  "python": "3.14.4",
+  "numpy": "2.5.5",
+  "torch": "2.14.1+cu130",
+  "stable_baselines3": "2.9.2",
+  "sb3_contrib": "2.9.2"
+}
