@@ -1,6 +1,6 @@
 import argparse
 import csv
-from math import comb
+from scipy import stats
 from pathlib import Path
 
 import numpy as np
@@ -15,28 +15,25 @@ def load_games(directory):
 
 # Compares the result of two agents using Fisher's exact test.(a,n) from agent 1, (b, m) from agent 2
 def fisher_p(a, b, n, m):
-    total, denominator = a + b, comb(n + m, a + b)
-
-    def probability(i):
-        return comb(n, i) * comb(m, total - i) / denominator
-
-    observed = probability(a)
-    return min(1.0, sum(probability(i) for i in range(max(0, total - m), min(n, total) + 1)
-                        if probability(i) <= observed * (1 + 1e-9)))
+    return float(stats.fisher_exact([[a, n - a], [b, m - b]]).pvalue)
 
 # Compares the result of two agents using a permutation test.
 def permutation_p(x, y, rng, rounds=20_000):
-    pool, observed = np.concatenate([x, y]), abs(x.mean() - y.mean())
-    extreme = 0
-    for _ in range(rounds):
-        shuffled = rng.permutation(pool)
-        extreme += abs(shuffled[:len(x)].mean() - shuffled[len(x):].mean()) >= observed
-    return (extreme + 1) / (rounds + 1)  # Never exactly zero for a finite sample.
+    result = stats.permutation_test((x, y), lambda a, b, axis: np.mean(a - b, axis=axis),
+                                    permutation_type="samples", vectorized=True,
+                                    n_resamples=rounds, batch=256, rng=rng)
+    return float(result.pvalue)
+
+# Formats a p-value for display.
+def format_p(p):
+    return "p<0.0001" if p < 0.0001 else f"p={p:.4f}"
 
 # Computes a bootstrap confidence interval for the difference of means between two samples.
 def bootstrap_interval(x, y, rng, rounds=20_000):
-    differences = [rng.choice(x, len(x)).mean() - rng.choice(y, len(y)).mean() for _ in range(rounds)]
-    return np.percentile(differences, [2.5, 97.5])
+    result = stats.bootstrap((x, y), lambda a, b, axis: np.mean(a - b, axis=axis),
+                             paired=True, vectorized=True, method="percentile",
+                             n_resamples=rounds, batch=256, rng=rng)
+    return np.array([result.confidence_interval.low, result.confidence_interval.high])
 
 
 def main():
@@ -58,8 +55,8 @@ def main():
         low, high = bootstrap_interval(scores, other_scores, rng)
         other_wins = int((other_tiles >= args.tile).sum())
         print(f"vs {other.name}: mean {other_scores.mean():.0f}, difference {scores.mean() - other_scores.mean():+.0f} "
-              f"(95% CI {low:+.0f} to {high:+.0f}), score p={permutation_p(scores, other_scores, rng):.4f}; "
-              f"reached {args.tile} {other_wins}/{len(seeds)}, rate p={fisher_p(wins, other_wins, len(seeds), len(seeds)):.4f}")
+              f"(95% CI {low:+.0f} to {high:+.0f}), score {format_p(permutation_p(scores, other_scores, rng))}; "
+              f"reached {args.tile} {other_wins}/{len(seeds)}, rate {format_p(fisher_p(wins, other_wins, len(seeds), len(seeds)))}")
 
 
 if __name__ == "__main__":
